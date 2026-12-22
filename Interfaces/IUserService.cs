@@ -4,6 +4,6 @@ namespace AuditTracker.Interfaces;
 
 public interface IUserService
 {
-    Task<CreateMemberDto> CreateMemberAsync(CreateMemberDto dto);
+    Task<MemberResponseDto> CreateMemberAsync(int organizationId, CreateMemberDto dto);
     Task<List<MemberResponseDto>> GetMembersAsync(int organizationId);
 }

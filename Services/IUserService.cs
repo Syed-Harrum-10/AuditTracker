@@ -1,0 +1,79 @@
+using AuditTracker.Data;
+using AuditTracker.DTOs;
+using AuditTracker.Entities;
+using AuditTracker.Interfaces;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace AuditTracker.Services;
+
+public class UserService : IUserService
+{
+    private readonly AuditTrackerContext _context;
+    private readonly PasswordHasher<User> _passwordHasher = new();
+
+    public UserService(AuditTrackerContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<MemberResponseDto> CreateMemberAsync(int organizationId, CreateMemberDto dto)
+    {
+        var verifyUser = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == dto.email.ToLower());
+
+        if (verifyUser != null)
+        {
+            throw new Exception("Email already exists");
+        };
+
+        var createUser = new User
+        {
+            Username = dto.username,
+            Email = dto.email,
+            Role = "Member",
+            OrganizationId = organizationId
+        };
+
+        createUser.PasswordHash = _passwordHasher.HashPassword(createUser, dto.Password);
+
+        var corretOrganization = await _context.Organizations.FirstOrDefaultAsync(u => u.Id == organizationId);
+        if (corretOrganization == null)
+
+        {
+            throw new Exception("Organization not found");
+        }
+
+        await _context.Users.AddAsync(createUser);
+        await _context.SaveChangesAsync();
+
+        return new MemberResponseDto
+        {
+            Id = createUser.Id,
+            Username = createUser.Username,
+            Email = createUser.Email,
+            Role = createUser.Role
+        };
+    }
+
+    public async Task<List<MemberResponseDto>> GetMembersAsync(int organizationId)
+    {
+        var members = await _context.Users
+            .Where(u => u.OrganizationId == organizationId && u.Role == "Member")
+            .Select(u => new MemberResponseDto
+            {
+                Id = u.Id,
+                Username = u.Username,
+                Email = u.Email,
+                Role = u.Role
+            })
+            .ToListAsync();
+
+        if (!members.Any())
+        {
+            throw new KeyNotFoundException("No members found for this organization.");
+        }
+
+        return members;
+    }
+
+}
