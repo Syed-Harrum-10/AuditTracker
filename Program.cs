@@ -20,6 +20,7 @@ if (key.Length < 32)
 }
 
 // Add services to the container.
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<AuditTrackerContext>(options =>
 {
