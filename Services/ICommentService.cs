@@ -1,3 +1,78 @@
+using System.Drawing;
+using AuditTracker.Data;
+using AuditTracker.DTOs;
+using AuditTracker.Entities;
+using Microsoft.EntityFrameworkCore;
+
 namespace AuditTracker.Services;
 
 
+public class ICommentService : Comment
+{
+    private readonly AuditTrackerContext _context;
+
+    public ICommentService(AuditTrackerContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<CommentResponseDto> AddCommentAsync(int taskId, int userId, string content)
+    {
+        var task = await _context.AuditTasks
+            .FirstOrDefaultAsync(t => t.Id == taskId);
+
+        if (task == null)
+            throw new Exception("Task not found");
+
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user == null)
+            throw new Exception("User not found");
+
+        if (task.OrganizationId != user.OrganizationId)
+            throw new Exception("Unauthorized access");
+
+        var createComment = new Comment
+        {
+            AuditTaskId = taskId,
+            UserId = userId,
+            Content = content,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _context.Comments.AddAsync(createComment);
+        await _context.SaveChangesAsync();
+
+        return new CommentResponseDto
+        {
+            Id = createComment.Id,
+            TaskId = createComment.AuditTaskId,
+            UserId = createComment.UserId,
+            Content = createComment.Content,
+            CreatedAt = createComment.CreatedAt
+        };
+    }
+    public async Task<List<CommentResponseDto>> GetCommentsAsync(int taskId)
+    {
+        var taskExists = await _context.AuditTasks
+            .AnyAsync(t => t.Id == taskId);
+
+        if (!taskExists)
+            throw new Exception("Task not found");
+
+        var comments = await _context.Comments
+            .Where(c => c.AuditTaskId == taskId)
+            .Select(c => new CommentResponseDto
+            {
+                Id = c.Id,
+                TaskId = c.AuditTaskId,
+                UserId = c.UserId,
+                Content = c.Content,
+                CreatedAt = c.CreatedAt
+            })
+            .ToListAsync();
+
+        return comments;
+    }
+}
