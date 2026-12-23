@@ -5,10 +5,9 @@ namespace AuditTracker.Interfaces;
 
 public interface ITaskService
 {
-    Task<CreateTaskDto> CreateTaskAsync(CreateTaskDto dto);
+    Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto);
 
-    Task<List<GetTasksDto>> GetTasksAsync(GetTasksDto dto);
+    Task<List<TaskResponseDto>> GetTasksAsync(GetTasksDto dto);
 
     Task<bool> UpdateStatusAsync(int taskId, int userId, string status);
-
 }

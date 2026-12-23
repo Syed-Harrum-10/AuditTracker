@@ -5,6 +5,6 @@ namespace AuditTracker.Interfaces;
 
 public interface ICommentService
 {
-    Task<Comment> AddCommentAsync(int taskId, int userId, string content);
-    Task<List<Comment>> GetCommentsAsync(int taskId);
+    Task<CommentResponseDto> AddCommentAsync(int taskId, int userId, string content);
+    Task<List<CommentResponseDto>> GetCommentsAsync(int taskId);
 }

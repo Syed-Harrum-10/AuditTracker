@@ -1,16 +1,17 @@
 using AuditTracker.Data;
 using AuditTracker.DTOs;
 using AuditTracker.Entities;
+using AuditTracker.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
-namespace AuditTracker.Service;
+namespace AuditTracker.Services;
 
-public class ITaskService : AuditTask
+public class TaskService : ITaskService
 {
     private readonly AuditTrackerContext _context;
     private readonly HttpContextAccessor _httpContextAccessor;
 
-    public ITaskService(AuditTrackerContext context, HttpContextAccessor httpContextAccessor)
+    public TaskService(AuditTrackerContext context, HttpContextAccessor httpContextAccessor)
     {
         _context = context;
         _httpContextAccessor = httpContextAccessor;

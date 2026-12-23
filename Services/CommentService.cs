@@ -2,16 +2,17 @@ using System.Drawing;
 using AuditTracker.Data;
 using AuditTracker.DTOs;
 using AuditTracker.Entities;
+using AuditTracker.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace AuditTracker.Services;
 
 
-public class ICommentService : Comment
+public class CommentService : ICommentService
 {
     private readonly AuditTrackerContext _context;
 
-    public ICommentService(AuditTrackerContext context)
+    public CommentService(AuditTrackerContext context)
     {
         _context = context;
     }
