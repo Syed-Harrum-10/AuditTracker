@@ -9,9 +9,9 @@ namespace AuditTracker.Services;
 public class TaskService : ITaskService
 {
     private readonly AuditTrackerContext _context;
-    private readonly HttpContextAccessor _httpContextAccessor;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public TaskService(AuditTrackerContext context, HttpContextAccessor httpContextAccessor)
+    public TaskService(AuditTrackerContext context, IHttpContextAccessor httpContextAccessor)
     {
         _context = context;
         _httpContextAccessor = httpContextAccessor;
