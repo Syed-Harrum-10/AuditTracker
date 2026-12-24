@@ -14,7 +14,4 @@ public class CreateMemberDto
     [Required]
     [Length(8, 100, ErrorMessage = "Password must be between 8 and 100 characters.")]
     public string Password { get; set; } = string.Empty;
-
-    [Required]
-    public string Role { get; set; } = "User";
 }
