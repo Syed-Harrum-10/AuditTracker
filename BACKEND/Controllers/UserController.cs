@@ -1,11 +1,15 @@
+
 using AuditTracker.DTOs;
 using AuditTracker.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace AuditTracker.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/users")]
+[Authorize(Roles = "Admin")]
 public class UserController : ControllerBase
 {
     private readonly IUserService _userService;
@@ -15,31 +19,44 @@ public class UserController : ControllerBase
         _userService = userService;
     }
 
-    [HttpPost("users")]
-    public async Task<IActionResult> CreateMember([FromQuery] int organizationId, [FromBody] CreateMemberDto dto)
+    [HttpPost]
+    public async Task<IActionResult> CreateMember(
+        [FromBody] CreateMemberDto dto)
     {
         try
         {
-            var result = await _userService.CreateMemberAsync(organizationId, dto);
+            var organizationId = int.Parse(
+                User.FindFirstValue("OrganizationId")!);
+
+            var userId = int.Parse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+            var result = await _userService.CreateMemberAsync(
+                organizationId, userId, dto);
+
             return Ok(result);
         }
         catch (Exception ex)
         {
-            return BadRequest(new { Message = ex.Message });
+            return BadRequest(new { message = ex.Message });
         }
     }
 
-    [HttpGet("users")]
-    public async Task<IActionResult> GetMembers([FromQuery] int organizationId)
+    [HttpGet]
+    public async Task<IActionResult> GetMembers()
     {
         try
         {
+            var organizationId = int.Parse(
+                User.FindFirstValue("OrganizationId")!);
+
             var result = await _userService.GetMembersAsync(organizationId);
+
             return Ok(result);
         }
         catch (Exception ex)
         {
-            return BadRequest(new { Message = ex.Message });
+            return BadRequest(new { message = ex.Message });
         }
     }
 }

@@ -1,3 +1,4 @@
+
 using AuditTracker.Data;
 using AuditTracker.DTOs;
 using AuditTracker.Entities;
@@ -17,22 +18,25 @@ public class AuthService : IAuthService
     private readonly IConfiguration _configuration;
     private readonly PasswordHasher<User> _passwordHasher = new();
 
-    public AuthService(AuditTrackerContext context, IConfiguration configuration)
+    public AuthService(
+        AuditTrackerContext context,
+        IConfiguration configuration)
     {
         _context = context;
         _configuration = configuration;
     }
+
     private string GenerateJwtToken(User user)
     {
         var jwt = _configuration.GetSection("Jwt");
 
         var claims = new List<Claim>
-    {
-        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-        new Claim(ClaimTypes.Email, user.Email),
-        new Claim(ClaimTypes.Role, user.Role),
-        new Claim("OrganizationId", user.OrganizationId.ToString())
-    };
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim(ClaimTypes.Role, user.Role),
+            new Claim("OrganizationId", user.OrganizationId.ToString())
+        };
 
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwt["Key"]!)
@@ -56,64 +60,101 @@ public class AuthService : IAuthService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public async Task<AuthResponseDto> RegisterOrganizationAsync(RegisterOrganizationDto dto)
+    public async Task<AuthResponseDto> RegisterOrganizationAsync(
+        RegisterOrganizationDto dto)
     {
-        var checkEmail = await _context.Users.AnyAsync(u => u.Email.ToLower() == dto.email.ToLower());
+        var checkEmail = await _context.Users.AnyAsync(
+            u => u.Email.ToLower() == dto.email.ToLower()
+        );
+
         if (checkEmail)
-        {
             throw new Exception("Email already exists");
+
+        var transaction = await _context.Database.BeginTransactionAsync();
+
+        try
+        {
+            var organization = new Organization
+            {
+                Name = dto.name
+            };
+
+            var user = new User
+            {
+                Username = dto.username,
+                Email = dto.email,
+                Role = "Admin",
+                Organization = organization
+            };
+
+            user.PasswordHash = _passwordHasher.HashPassword(
+                user, dto.Password
+            );
+
+            await _context.Organizations.AddAsync(organization);
+            await _context.Users.AddAsync(user);
+
+            await _context.SaveChangesAsync();
+
+            var log = new AuditLog
+            {
+                Action = "OrganizationRegistered",
+                EntityName = "Organization",
+                EntityId = organization.Id,
+                UserId = user.Id,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await _context.AuditLogs.AddAsync(log);
+            await _context.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+
+            var token = GenerateJwtToken(user);
+
+            return new AuthResponseDto
+            {
+                Id = user.Id,
+                OrganizationId = organization.Id,
+                email = user.Email,
+                role = user.Role,
+                Token = token
+            };
         }
-        var organization = new Organization
+        catch
         {
-            Name = dto.name
-        };
-        var user = new User
-        {
-            Username = dto.username,
-            Email = dto.email,
-            Role = "Admin",
-            Organization = organization
-        };
-        user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
-
-        await _context.Organizations.AddAsync(organization);
-        await _context.Users.AddAsync(user);
-        await _context.SaveChangesAsync();
-
-        var token = GenerateJwtToken(user);
-
-        return new AuthResponseDto
-        {
-            Id = user.Id,
-            OrganizationId = organization.Id,
-            email = user.Email,
-            role = user.Role,
-            Token = token
-        };
-
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginDtos dto)
     {
-        var isUserExist = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == dto.email.ToLower());
-        if(isUserExist == null) {
+        var isUserExist = await _context.Users.FirstOrDefaultAsync(
+            u => u.Email.ToLower() == dto.email.ToLower()
+        );
+
+        if (isUserExist == null)
             throw new Exception("Email not found");
-        }
-        var verifyPassword = _passwordHasher.VerifyHashedPassword(isUserExist, isUserExist.PasswordHash, dto.Password);
-        if(verifyPassword == PasswordVerificationResult.Failed) {
+
+        var verifyPassword = _passwordHasher.VerifyHashedPassword(
+            isUserExist,
+            isUserExist.PasswordHash,
+            dto.Password
+        );
+
+        if (verifyPassword == PasswordVerificationResult.Failed)
             throw new Exception("Email or Password is incorrect");
-        }
+
         var token = GenerateJwtToken(isUserExist);
 
-        return new AuthResponseDto {
+        return new AuthResponseDto
+        {
             Id = isUserExist.Id,
             OrganizationId = isUserExist.OrganizationId,
             email = isUserExist.Email,
             role = isUserExist.Role,
             Token = token
         };
-
     }
-
 }
-

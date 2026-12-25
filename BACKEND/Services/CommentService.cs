@@ -1,4 +1,3 @@
-using System.Drawing;
 using AuditTracker.Data;
 using AuditTracker.DTOs;
 using AuditTracker.Entities;
@@ -43,6 +42,15 @@ public class CommentService : ICommentService
         };
 
         await _context.Comments.AddAsync(createComment);
+
+        var log = new AuditLog
+        {
+            Action = "CommentAdded",
+            EntityName = "Comment",
+            EntityId = task.Id,
+            UserId = userId,
+            CreatedAt = DateTime.UtcNow
+        };
         await _context.SaveChangesAsync();
 
         return new CommentResponseDto

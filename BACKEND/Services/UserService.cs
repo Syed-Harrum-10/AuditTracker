@@ -1,3 +1,4 @@
+
 using AuditTracker.Data;
 using AuditTracker.DTOs;
 using AuditTracker.Entities;
@@ -17,14 +18,20 @@ public class UserService : IUserService
         _context = context;
     }
 
-    public async Task<MemberResponseDto> CreateMemberAsync(int organizationId, CreateMemberDto dto)
+    public async Task<MemberResponseDto> CreateMemberAsync(
+        int organizationId, int userId, CreateMemberDto dto)
     {
-        var verifyUser = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == dto.email.ToLower());
+        var verifyUser = await _context.Users
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == dto.email.ToLower());
 
         if (verifyUser != null)
-        {
             throw new Exception("Email already exists");
-        };
+
+        var corretOrganization = await _context.Organizations
+            .FirstOrDefaultAsync(u => u.Id == organizationId);
+
+        if (corretOrganization == null)
+            throw new Exception("Organization not found");
 
         var createUser = new User
         {
@@ -34,16 +41,22 @@ public class UserService : IUserService
             OrganizationId = organizationId
         };
 
-        createUser.PasswordHash = _passwordHasher.HashPassword(createUser, dto.Password);
-
-        var corretOrganization = await _context.Organizations.FirstOrDefaultAsync(u => u.Id == organizationId);
-        if (corretOrganization == null)
-
-        {
-            throw new Exception("Organization not found");
-        }
+        createUser.PasswordHash = _passwordHasher.HashPassword(
+            createUser, dto.Password);
 
         await _context.Users.AddAsync(createUser);
+        await _context.SaveChangesAsync();
+
+        var log = new AuditLog
+        {
+            Action = "UserAdded",
+            EntityName = "User",
+            EntityId = createUser.Id,
+            UserId = userId,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _context.AuditLogs.AddAsync(log);
         await _context.SaveChangesAsync();
 
         return new MemberResponseDto
@@ -68,12 +81,6 @@ public class UserService : IUserService
             })
             .ToListAsync();
 
-        if (!members.Any())
-        {
-            throw new KeyNotFoundException("No members found for this organization.");
-        }
-
         return members;
     }
-
 }

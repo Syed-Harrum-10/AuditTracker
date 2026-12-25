@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AuditTracker.Data;
 using AuditTracker.DTOs;
 using AuditTracker.Entities;
@@ -17,37 +18,59 @@ public class TaskService : ITaskService
         _httpContextAccessor = httpContextAccessor;
 
     }
-    public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
+    
+public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
+{
+    var user = _httpContextAccessor.HttpContext!.User;
+
+    var organizationId = int.Parse(
+        user.FindFirst("OrganizationId")!.Value);
+
+    var userId = int.Parse(
+        user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+    var findUser = await _context.Users.AnyAsync(
+        u => u.Id == dto.AssignedUserId &&
+             u.OrganizationId == organizationId &&
+             u.Role == "Member");
+
+    if (!findUser)
+        throw new Exception("User not found");
+
+    var createAudit = new AuditTask
     {
-        var organizationId = int.Parse(_httpContextAccessor.HttpContext!.User.FindFirst("OrganizationId")!.Value);
-        var findUser = await _context.Users.AnyAsync(u => u.Id == dto.AssignedUserId && u.OrganizationId == organizationId && u.Role == "Member");
+        AssignedUserId = dto.AssignedUserId,
+        Title = dto.Title,
+        Description = dto.Description,
+        OrganizationId = organizationId,
+        Status = "Open"
+    };
 
-        if (!findUser)
-        {
-            throw new Exception("User not found");
-        }
+    await _context.AuditTasks.AddAsync(createAudit);
 
-        var createAudit = new AuditTask
-        {
-            AssignedUserId = dto.AssignedUserId,
-            Title = dto.Title,
-            Description = dto.Description,
-            OrganizationId = organizationId,
-            Status = "Open"
-        };
+    var log = new AuditLog
+    {
+        Action = "Created",
+        EntityName = "AuditTask",
+        EntityId = createAudit.Id,
+        UserId = userId,
+        CreatedAt = DateTime.UtcNow
+    };
 
-        await _context.AuditTasks.AddAsync(createAudit);
-        await _context.SaveChangesAsync();
+    await _context.AuditLogs.AddAsync(log);
 
-        return new TaskResponseDto
-        {
-            Id = createAudit.Id,
-            Title = createAudit.Title,
-            Description = createAudit.Description,
-            Status = createAudit.Status,
-            AssignedUserId = createAudit.AssignedUserId
-        };
-    }
+    await _context.SaveChangesAsync();
+
+    return new TaskResponseDto
+    {
+        Id = createAudit.Id,
+        Title = createAudit.Title,
+        Description = createAudit.Description,
+        Status = createAudit.Status,
+        AssignedUserId = createAudit.AssignedUserId
+    };
+}
+
     public async Task<List<TaskResponseDto>> GetTasksAsync(GetTasksDto dto)
     {
         var query = _context.AuditTasks
@@ -87,29 +110,45 @@ public class TaskService : ITaskService
         return tasks;
     }
 
-    public async Task<bool> UpdateStatusAsync(int taskId, int userId, string status)
-    {
-        var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.Id == userId);
+    
+public async Task<bool> UpdateStatusAsync(int taskId, int userId, string status)
+{
+    var user = await _context.Users
+        .FirstOrDefaultAsync(u => u.Id == userId);
 
-        if (user == null)
-            throw new Exception("User not found");
+    if (user == null)
+        throw new Exception("User not found");
 
-        var task = await _context.AuditTasks
-            .FirstOrDefaultAsync(t =>
-                t.Id == taskId &&
-                t.OrganizationId == user.OrganizationId);
+    var task = await _context.AuditTasks
+        .FirstOrDefaultAsync(t =>
+            t.Id == taskId &&
+            t.OrganizationId == user.OrganizationId);
 
-        if (task == null)
-            throw new Exception("Task not found");
+    if (task == null)
+        throw new Exception("Task not found");
 
-        if (user.Role == "Member" && task.AssignedUserId != userId)
-            throw new Exception("You cannot update this task");
+    if (user.Role == "Member" && task.AssignedUserId != userId)
+        throw new Exception("You cannot update this task");
 
-        task.Status = status;
-
-        await _context.SaveChangesAsync();
-
+    if (task.Status == status)
         return true;
-    }
+
+    task.Status = status;
+
+    var log = new AuditLog
+    {
+        Action = "StatusUpdated",
+        EntityName = "AuditTask",
+        EntityId = task.Id,
+        UserId = userId,
+        CreatedAt = DateTime.UtcNow
+    };
+
+    await _context.AuditLogs.AddAsync(log);
+
+    await _context.SaveChangesAsync();
+
+    return true;
+}
+
 };
