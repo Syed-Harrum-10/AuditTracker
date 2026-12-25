@@ -1,56 +1,29 @@
-# Audit Tracker API
+# AuditTracker API
 
-A backend application built with ASP.NET Core for managing organizational audits, assigning tasks to team members, tracking progress, and maintaining an activity history through audit logs.
-
-## Overview
-
-Audit Tracker API provides an organization-based system where administrators can manage team members, assign audit tasks, and monitor task progress. Members can access their assigned tasks, update their status, and communicate through comments.
-
-The application uses JWT authentication and role-based authorization to manage access.
+A multi-tenant audit management REST API built with **ASP.NET Core 10**, designed to help organizations manage audit tasks, assign responsibilities, track progress, and maintain an activity history.
 
 ## Features
 
-- User registration and login
-- JWT-based authentication
-- Role-based access control (Admin and Member)
-- Organization and member management
-- Audit task creation and assignment
-- Task status tracking
-- Task comments
-- Automatic audit logging
-- Task filtering and pagination
-
-*Features are being implemented progressively.*
+- **Authentication:** User registration and login with JWT authentication.
+- **Role-based authorization:** Admin and Member roles.
+- **Organization management:** Organization registration and member management.
+- **Task management:** Create, assign, retrieve, filter, and paginate audit tasks.
+- **Task tracking:** Update task statuses.
+- **Comments:** Add and retrieve task comments.
+- **Audit logging:** Track organization registration, member creation, task creation, status updates, and comments.
+- **Organization isolation:** Scope data access to the authenticated user's organization.
+- **Password security:** Password hashing.
+- **Docker:** Containerized application support.
 
 ## Tech Stack
 
-- **Backend:** C#, ASP.NET Core Web API
-- **ORM:** Entity Framework Core
-- **Database:** SQLite
-- **Authentication:** JWT
-- **Password Security:** ASP.NET Core PasswordHasher
-- **API Documentation:** Swagger
-
-## Database Entities
-
-| Entity | Responsibility |
-|---|---|
-| Organization | Stores organization information |
-| User | Stores users, credentials, and roles |
-| AuditTask | Stores audit tasks and assignments |
-| Comment | Stores task-related comments |
-| AuditLog | Records activity and changes |
-
-## Authentication
-
-The application uses JWT tokens for authentication.
-
-Two roles are supported:
-
-- **Admin:** Manages organization members and audit tasks.
-- **Member:** Accesses assigned tasks, updates progress, and adds comments.
-
-Passwords are stored as hashes rather than plain text.
+- C#
+- ASP.NET Core Web API
+- Entity Framework Core
+- SQLite
+- JWT Authentication
+- ASP.NET Core Identity PasswordHasher
+- Docker
 
 ## Project Structure
 
@@ -60,63 +33,108 @@ AuditTracker/
 ├── DTOs/
 ├── Entities/
 ├── Interfaces/
-├── Middleware/
-├── Migrations/
-├── Models/
 ├── Services/
-├── Properties/
+├── Migrations/
+├── Middleware/
 ├── Program.cs
-├── DbContext.cs
 ├── appsettings.json
-└── AuditTracker.csproj
+├── AuditTracker.csproj
+├── Dockerfile
+└── .dockerignore
 ```
 
 ## Getting Started
 
 ### Prerequisites
 
-- .NET SDK
+- .NET 10 SDK
 - Git
+- Docker (optional)
 
-### Installation
-
-Clone the repository:
+### Clone the repository
 
 ```bash
-git clone github.com/Syed-Harrum-10/AuditTracker
+git clone https://github.com/Syed-Harrum-10/AuditTracker.git
 cd AuditTracker
 ```
 
-Restore dependencies:
+### Restore dependencies
 
 ```bash
 dotnet restore
 ```
 
-Apply database migrations:
+### Configure the database
+
+Configure your SQLite connection string in `appsettings.json`.
+
+Configure your JWT settings, including a secure signing key.
+
+### Apply database migrations
 
 ```bash
 dotnet ef database update
 ```
 
-Run the application:
+### Run the application
 
 ```bash
 dotnet run
 ```
 
-## Configuration
+The API will be available at the local address displayed by the application.
 
-Configure the database connection and JWT settings in your application configuration.
+## Docker
 
-Do not commit production secrets or JWT signing keys to source control.
+Build the Docker image:
 
-## Development Status
+```bash
+docker build -t audittracker .
+```
 
-This project is currently under development. Additional services, API endpoints, testing, and deployment configuration are being implemented.
+Run the container:
+
+```bash
+docker run -p 8080:8080 audittracker
+```
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/Auth/register` | Register organization and Admin |
+| POST | `/api/Auth/login` | Authenticate user |
+| POST | `/api/users` | Create organization member |
+| GET | `/api/users` | Retrieve organization members |
+| POST | `/api/tasks` | Create audit task |
+| GET | `/api/tasks` | Retrieve tasks |
+| PATCH | `/api/tasks/{taskId}/status` | Update task status |
+| POST | `/api/tasks/{taskId}/comments` | Add comment |
+| GET | `/api/tasks/{taskId}/comments` | Retrieve comments |
+| GET | `/api/auditlogs` | Retrieve organization audit logs |
+
+## Authentication
+
+The API uses JWT Bearer authentication.
+
+Users receive a JWT after successful registration or login. Protected endpoints require a valid token.
+
+Authorization is based on user roles and organization membership.
+
+## Audit Logging
+
+The system records important activities, including:
+
+- Organization registration
+- Member creation
+- Task creation
+- Task status updates
+- Comment creation
+
+Each audit record stores the action, affected entity, entity ID, user ID, and timestamp.
 
 ## Author
 
-Harrum
+**Harrum**
 
-Full Stack Engineer | C# · ASP.NET Core · React · Node.js
+GitHub: [Syed-Harrum-10](https://github.com/Syed-Harrum-10)
