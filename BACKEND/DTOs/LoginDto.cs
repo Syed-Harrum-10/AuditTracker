@@ -6,6 +6,7 @@ public class LoginDtos
 {
     [Required]
     [EmailAddress]
+    [StringLength(254)]
     public string email { get; set; } = string.Empty;
 
     [Required]

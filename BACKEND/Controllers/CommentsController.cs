@@ -22,15 +22,13 @@ public class CommentController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetComments(int taskId)
     {
-        try
-        {
-            var comments = await _commentService.GetCommentsAsync(taskId);
-            return Ok(comments);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var organizationId = int.Parse(User.FindFirstValue("OrganizationId")!);
+        var role = User.FindFirstValue(ClaimTypes.Role)!;
+
+        var comments = await _commentService.GetCommentsAsync(
+            taskId, userId, organizationId, role);
+        return Ok(comments);
     }
 
     [HttpPost]
@@ -38,19 +36,15 @@ public class CommentController : ControllerBase
         int taskId,
         [FromBody] CreateCommentDto dto)
     {
-        try
-        {
-            var userId = int.Parse(
-                User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var userId = int.Parse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var organizationId = int.Parse(
+            User.FindFirstValue("OrganizationId")!);
+        var role = User.FindFirstValue(ClaimTypes.Role)!;
 
-            var result = await _commentService.AddCommentAsync(
-                taskId, userId, dto.Content);
+        var result = await _commentService.AddCommentAsync(
+            taskId, userId, organizationId, role, dto.Content);
 
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return Ok(result);
     }
 }

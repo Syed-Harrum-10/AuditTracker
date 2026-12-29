@@ -21,6 +21,9 @@ public class TaskService : ITaskService
     
 public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
 {
+    var dueDate = dto.DueDate ??
+        throw new ArgumentException("DueDate is required.");
+
     var user = _httpContextAccessor.HttpContext!.User;
 
     var organizationId = int.Parse(
@@ -35,7 +38,7 @@ public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
              u.Role == "Member");
 
     if (!findUser)
-        throw new Exception("User not found");
+        throw new KeyNotFoundException("Member not found in this organization");
 
     var createAudit = new AuditTask
     {
@@ -43,10 +46,13 @@ public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
         Title = dto.Title,
         Description = dto.Description,
         OrganizationId = organizationId,
-        Status = "Open"
+        Status = "Open",
+        DueDate = dueDate
     };
 
+    await using var transaction = await _context.Database.BeginTransactionAsync();
     await _context.AuditTasks.AddAsync(createAudit);
+    await _context.SaveChangesAsync();
 
     var log = new AuditLog
     {
@@ -58,8 +64,8 @@ public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
     };
 
     await _context.AuditLogs.AddAsync(log);
-
     await _context.SaveChangesAsync();
+    await transaction.CommitAsync();
 
     return new TaskResponseDto
     {
@@ -67,7 +73,8 @@ public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
         Title = createAudit.Title,
         Description = createAudit.Description,
         Status = createAudit.Status,
-        AssignedUserId = createAudit.AssignedUserId
+        AssignedUserId = createAudit.AssignedUserId,
+        DueDate = createAudit.DueDate
     };
 }
 
@@ -82,11 +89,12 @@ public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
         }
 
         var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.Id == dto.UserId);
+            .FirstOrDefaultAsync(u =>
+                u.Id == dto.UserId && u.OrganizationId == dto.OrganizationId);
 
         if (user == null)
         {
-            throw new Exception("User not found");
+            throw new KeyNotFoundException("User not found");
         }
 
         if (user.Role == "Member")
@@ -95,6 +103,7 @@ public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
         }
 
         var tasks = await query
+            .OrderBy(t => t.Id)
             .Skip((dto.Page - 1) * dto.PageSize)
             .Take(dto.PageSize)
             .Select(t => new TaskResponseDto
@@ -103,7 +112,8 @@ public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
                 Title = t.Title,
                 Description = t.Description,
                 Status = t.Status,
-                AssignedUserId = t.AssignedUserId
+                AssignedUserId = t.AssignedUserId,
+                DueDate = t.DueDate
             })
             .ToListAsync();
 
@@ -113,11 +123,19 @@ public async Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto)
     
 public async Task<bool> UpdateStatusAsync(int taskId, int userId, string status)
 {
+    var normalizedStatus = new[] { "Pending", "Open", "In Progress", "Completed" }
+        .FirstOrDefault(candidate =>
+            string.Equals(candidate, status?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    if (normalizedStatus == null)
+        throw new ArgumentException(
+            "Status must be Pending, Open, In Progress, or Completed.", nameof(status));
+
     var user = await _context.Users
         .FirstOrDefaultAsync(u => u.Id == userId);
 
     if (user == null)
-        throw new Exception("User not found");
+        throw new KeyNotFoundException("User not found");
 
     var task = await _context.AuditTasks
         .FirstOrDefaultAsync(t =>
@@ -125,15 +143,15 @@ public async Task<bool> UpdateStatusAsync(int taskId, int userId, string status)
             t.OrganizationId == user.OrganizationId);
 
     if (task == null)
-        throw new Exception("Task not found");
+        throw new KeyNotFoundException("Task not found");
 
     if (user.Role == "Member" && task.AssignedUserId != userId)
-        throw new Exception("You cannot update this task");
+        throw new UnauthorizedAccessException("You cannot update this task.");
 
-    if (task.Status == status)
+    if (task.Status == normalizedStatus)
         return true;
 
-    task.Status = status;
+    task.Status = normalizedStatus;
 
     var log = new AuditLog
     {

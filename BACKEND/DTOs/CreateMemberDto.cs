@@ -5,10 +5,12 @@ namespace AuditTracker.DTOs;
 public class CreateMemberDto
 {
     [Required]
+    [StringLength(100, MinimumLength = 1)]
     public string username { get; set; } = string.Empty;
 
     [Required]
     [EmailAddress]
+    [StringLength(254)]
     public string email { get; set; } = string.Empty;
 
     [Required]

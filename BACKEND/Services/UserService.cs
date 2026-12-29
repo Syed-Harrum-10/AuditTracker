@@ -25,13 +25,13 @@ public class UserService : IUserService
             .FirstOrDefaultAsync(u => u.Email.ToLower() == dto.email.ToLower());
 
         if (verifyUser != null)
-            throw new Exception("Email already exists");
+            throw new InvalidOperationException("Email already exists");
 
-        var corretOrganization = await _context.Organizations
+        var correctOrganization = await _context.Organizations
             .FirstOrDefaultAsync(u => u.Id == organizationId);
 
-        if (corretOrganization == null)
-            throw new Exception("Organization not found");
+        if (correctOrganization == null)
+            throw new KeyNotFoundException("Organization not found");
 
         var createUser = new User
         {
@@ -44,6 +44,7 @@ public class UserService : IUserService
         createUser.PasswordHash = _passwordHasher.HashPassword(
             createUser, dto.Password);
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         await _context.Users.AddAsync(createUser);
         await _context.SaveChangesAsync();
 
@@ -58,6 +59,7 @@ public class UserService : IUserService
 
         await _context.AuditLogs.AddAsync(log);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return new MemberResponseDto
         {

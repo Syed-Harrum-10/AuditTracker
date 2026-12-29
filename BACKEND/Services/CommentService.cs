@@ -16,22 +16,27 @@ public class CommentService : ICommentService
         _context = context;
     }
 
-    public async Task<CommentResponseDto> AddCommentAsync(int taskId, int userId, string content)
+    public async Task<CommentResponseDto> AddCommentAsync(
+        int taskId, int userId, int organizationId, string role, string content)
     {
         var task = await _context.AuditTasks
-            .FirstOrDefaultAsync(t => t.Id == taskId);
+            .FirstOrDefaultAsync(t =>
+                t.Id == taskId && t.OrganizationId == organizationId);
 
         if (task == null)
-            throw new Exception("Task not found");
+            throw new KeyNotFoundException("Task not found");
 
         var user = await _context.Users
             .FirstOrDefaultAsync(u => u.Id == userId);
 
         if (user == null)
-            throw new Exception("User not found");
+            throw new KeyNotFoundException("User not found");
 
-        if (task.OrganizationId != user.OrganizationId)
-            throw new Exception("Unauthorized access");
+        if (user.OrganizationId != organizationId)
+            throw new UnauthorizedAccessException("Unauthorized access.");
+
+        if (role == "Member" && task.AssignedUserId != userId)
+            throw new UnauthorizedAccessException("You cannot access this task.");
 
         var createComment = new Comment
         {
@@ -41,17 +46,22 @@ public class CommentService : ICommentService
             CreatedAt = DateTime.UtcNow
         };
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         await _context.Comments.AddAsync(createComment);
+
+        await _context.SaveChangesAsync();
 
         var log = new AuditLog
         {
             Action = "CommentAdded",
             EntityName = "Comment",
-            EntityId = task.Id,
+            EntityId = createComment.Id,
             UserId = userId,
             CreatedAt = DateTime.UtcNow
         };
+        await _context.AuditLogs.AddAsync(log);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return new CommentResponseDto
         {
@@ -62,13 +72,18 @@ public class CommentService : ICommentService
             CreatedAt = createComment.CreatedAt
         };
     }
-    public async Task<List<CommentResponseDto>> GetCommentsAsync(int taskId)
+    public async Task<List<CommentResponseDto>> GetCommentsAsync(
+        int taskId, int userId, int organizationId, string role)
     {
-        var taskExists = await _context.AuditTasks
-            .AnyAsync(t => t.Id == taskId);
+        var task = await _context.AuditTasks
+            .FirstOrDefaultAsync(t =>
+                t.Id == taskId && t.OrganizationId == organizationId);
 
-        if (!taskExists)
-            throw new Exception("Task not found");
+        if (task == null)
+            throw new KeyNotFoundException("Task not found");
+
+        if (role == "Member" && task.AssignedUserId != userId)
+            throw new UnauthorizedAccessException("You cannot access this task.");
 
         var comments = await _context.Comments
             .Where(c => c.AuditTaskId == taskId)

@@ -23,32 +23,18 @@ public class TaskController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreateTask([FromBody] CreateTaskDto dto)
     {
-        try
-        {
-            var result = await _taskService.CreateTaskAsync(dto);
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var result = await _taskService.CreateTaskAsync(dto);
+        return Ok(result);
     }
 
     [HttpGet]
     public async Task<IActionResult> GetTasks([FromQuery] GetTasksDto dto)
     {
-        try
-        {
-            dto.UserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            dto.OrganizationId = int.Parse(User.FindFirstValue("OrganizationId")!);
+        dto.UserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        dto.OrganizationId = int.Parse(User.FindFirstValue("OrganizationId")!);
 
-            var result = await _taskService.GetTasksAsync(dto);
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var result = await _taskService.GetTasksAsync(dto);
+        return Ok(result);
     }
 
     [HttpPatch("{taskId}/status")]
@@ -56,16 +42,9 @@ public class TaskController : ControllerBase
         int taskId,
         [FromBody] string status)
     {
-        try
-        {
-            var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-            var result = await _taskService.UpdateStatusAsync(taskId, userId, status);
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var result = await _taskService.UpdateStatusAsync(taskId, userId, status);
+        return Ok(result);
     }
 }

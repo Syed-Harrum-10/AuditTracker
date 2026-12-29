@@ -21,18 +21,11 @@ public class AuditLogsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAuditLogs()
     {
-        try
-        {
-            var organizationId = int.Parse(
-                User.FindFirstValue("OrganizationId")!);
+        var organizationId = int.Parse(
+            User.FindFirstValue("OrganizationId")!);
 
-            var logs = await _auditLogService.GetAuditLogsAsync(organizationId);
+        var logs = await _auditLogService.GetAuditLogsAsync(organizationId);
 
-            return Ok(logs);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return Ok(logs);
     }
 }

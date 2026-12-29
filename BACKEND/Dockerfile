@@ -14,6 +14,10 @@ WORKDIR /app
 COPY --from=build /app/publish .
 
 ENV ASPNETCORE_HTTP_PORTS=8080
+ENV ConnectionStrings__DefaultConnection="Data Source=/data/connect.db"
+RUN mkdir -p /data && chown $APP_UID:$APP_UID /data
+VOLUME ["/data"]
+USER $APP_UID
 EXPOSE 8080
 
 ENTRYPOINT ["dotnet", "AuditTracker.dll"]

@@ -9,6 +9,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Identity;
+using System.Security.Authentication;
 
 namespace AuditTracker.Services;
 
@@ -68,7 +69,7 @@ public class AuthService : IAuthService
         );
 
         if (checkEmail)
-            throw new Exception("Email already exists");
+            throw new InvalidOperationException("Email already exists");
 
         var transaction = await _context.Database.BeginTransactionAsync();
 
@@ -135,7 +136,7 @@ public class AuthService : IAuthService
         );
 
         if (isUserExist == null)
-            throw new Exception("Email not found");
+            throw new AuthenticationException("Invalid email or password.");
 
         var verifyPassword = _passwordHasher.VerifyHashedPassword(
             isUserExist,
@@ -144,7 +145,7 @@ public class AuthService : IAuthService
         );
 
         if (verifyPassword == PasswordVerificationResult.Failed)
-            throw new Exception("Email or Password is incorrect");
+            throw new AuthenticationException("Invalid email or password.");
 
         var token = GenerateJwtToken(isUserExist);
 

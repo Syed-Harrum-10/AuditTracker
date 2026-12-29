@@ -23,40 +23,26 @@ public class UserController : ControllerBase
     public async Task<IActionResult> CreateMember(
         [FromBody] CreateMemberDto dto)
     {
-        try
-        {
-            var organizationId = int.Parse(
-                User.FindFirstValue("OrganizationId")!);
+        var organizationId = int.Parse(
+            User.FindFirstValue("OrganizationId")!);
 
-            var userId = int.Parse(
-                User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var userId = int.Parse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-            var result = await _userService.CreateMemberAsync(
-                organizationId, userId, dto);
+        var result = await _userService.CreateMemberAsync(
+            organizationId, userId, dto);
 
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return Ok(result);
     }
 
     [HttpGet]
     public async Task<IActionResult> GetMembers()
     {
-        try
-        {
-            var organizationId = int.Parse(
-                User.FindFirstValue("OrganizationId")!);
+        var organizationId = int.Parse(
+            User.FindFirstValue("OrganizationId")!);
 
-            var result = await _userService.GetMembersAsync(organizationId);
+        var result = await _userService.GetMembersAsync(organizationId);
 
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return Ok(result);
     }
 }
