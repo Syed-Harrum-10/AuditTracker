@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import Sidebar from "./Sidebar";
+import Tasks from "./Tasks";
 
 interface DashboardProps {
   role: "Admin" | "Member";
@@ -27,56 +28,65 @@ const Dashboard = ({ role, onLogout }: DashboardProps) => {
               Manage your organization's audit workspace.
             </p>
           </div>
-
-          <div style={styles.roleBadge}>{role}</div>
+          <span style={styles.roleBadge}>{role}</span>
         </header>
 
         {activePage === "Overview" && (
           <section>
-            <h2 style={styles.welcome}>Welcome to AuditTracker</h2>
-            <p style={styles.description}>
-              Your workspace is ready. Use the navigation to manage your work.
+            <h2>Welcome to AuditTracker</h2>
+            <p style={styles.subtitle}>
+              Your audit workspace at a glance.
             </p>
 
             <div style={styles.grid}>
-              {[
-                {
-                  title: "Tasks",
-                  description: "View and manage audit tasks.",
-                },
-                ...(role === "Admin"
-                  ? [
-                      {
-                        title: "Members",
-                        description: "Manage your organization members.",
-                      },
-                      {
-                        title: "Audit Logs",
-                        description: "Review workspace activity.",
-                      },
-                    ]
-                  : []),
-              ].map((item) => (
-                <button
-                  key={item.title}
-                  style={styles.card}
-                  onClick={() => setActivePage(item.title === "Tasks" && role === "Member" ? "My Tasks" : item.title)}
-                >
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                  <span>Open →</span>
-                </button>
-              ))}
+              <button
+                style={styles.card}
+                onClick={() =>
+                  setActivePage(role === "Admin" ? "Tasks" : "My Tasks")
+                }
+              >
+                <h3>Tasks</h3>
+                <p>View and manage audit assignments.</p>
+                <span>Open →</span>
+              </button>
+
+              {role === "Admin" && (
+                <>
+                  <button
+                    style={styles.card}
+                    onClick={() => setActivePage("Members")}
+                  >
+                    <h3>Members</h3>
+                    <p>Manage organization members.</p>
+                    <span>Open →</span>
+                  </button>
+
+                  <button
+                    style={styles.card}
+                    onClick={() => setActivePage("Audit Logs")}
+                  >
+                    <h3>Audit Logs</h3>
+                    <p>Review workspace activity.</p>
+                    <span>Open →</span>
+                  </button>
+                </>
+              )}
             </div>
           </section>
         )}
 
-        {activePage !== "Overview" && (
-          <section style={styles.placeholder}>
-            <h2>{activePage}</h2>
-            <p>This section will be connected to your backend next.</p>
-          </section>
+        {(activePage === "Tasks" || activePage === "My Tasks") && (
+          <Tasks role={role} />
         )}
+
+        {activePage !== "Overview" &&
+          activePage !== "Tasks" &&
+          activePage !== "My Tasks" && (
+            <section style={styles.placeholder}>
+              <h2>{activePage}</h2>
+              <p style={styles.subtitle}>Coming up next.</p>
+            </section>
+          )}
       </main>
     </div>
   );
@@ -110,7 +120,6 @@ const styles: Record<string, React.CSSProperties> = {
   subtitle: {
     color: "#94a3b8",
     fontSize: "13px",
-    marginTop: "8px",
   },
   roleBadge: {
     background: "#252f49",
@@ -118,13 +127,6 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "8px 14px",
     borderRadius: "20px",
     fontSize: "12px",
-  },
-  welcome: {
-    fontSize: "22px",
-  },
-  description: {
-    color: "#94a3b8",
-    fontSize: "14px",
   },
   grid: {
     display: "grid",
