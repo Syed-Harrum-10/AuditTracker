@@ -1,28 +1,26 @@
-
 import { useEffect, useState } from "react";
-import {
-  getTasks,
-  updateTaskStatus,
-  type Task,
-} from "../../Services/taskService";
+import { getTasks, type Task, updateTaskStatus } from "../../Services/taskService";
+import CreateTask from "./CreateTask";
+import TaskComments from "./TaskComments";
 
-interface TasksProps {
+interface Props {
   role: "Admin" | "Member";
 }
 
-const Tasks = ({ role }: TasksProps) => {
+export default function Tasks({ role }: Props) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [expandedTask, setExpandedTask] = useState<number | null>(null);
 
   const loadTasks = async () => {
     try {
-      setLoading(true);
+      setError("");
       const data = await getTasks();
       setTasks(data);
-      setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load tasks");
+      setError(err instanceof Error ? err.message : "Failed to load tasks.");
     } finally {
       setLoading(false);
     }
@@ -32,161 +30,159 @@ const Tasks = ({ role }: TasksProps) => {
     loadTasks();
   }, []);
 
-  const handleStatusChange = async (id: number, status: string) => {
+  const handleStatusChange = async (taskId: number, status: string) => {
     try {
-      await updateTaskStatus(id, status);
+      await updateTaskStatus(taskId, status);
       await loadTasks();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Status update failed");
+      setError(err instanceof Error ? err.message : "Failed to update task.");
     }
   };
+
+  if (showCreateForm) {
+    return (
+      <div>
+        <button style={styles.backButton} onClick={() => setShowCreateForm(false)}>
+          ← Back to Tasks
+        </button>
+
+        <CreateTask
+          onCreated={() => {
+            setShowCreateForm(false);
+            loadTasks();
+          }}
+          onCancel={() => setShowCreateForm(false)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div>
       <div style={styles.header}>
         <div>
-          <h2 style={styles.title}>Tasks</h2>
-          <p style={styles.subtitle}>
-            Manage and track your audit assignments.
-          </p>
+          <h2 style={styles.heading}>
+            {role === "Admin" ? "All Tasks" : "My Tasks"}
+          </h2>
+          <p style={styles.subtitle}>Track and manage your assigned work.</p>
         </div>
 
-        <button style={styles.refresh} onClick={loadTasks}>
-          Refresh
-        </button>
+        {role === "Admin" && (
+          <button style={styles.primaryButton} onClick={() => setShowCreateForm(true)}>
+            + Create Task
+          </button>
+        )}
       </div>
 
       {error && <p style={styles.error}>{error}</p>}
 
-      {loading ? (
-        <p style={styles.subtitle}>Loading tasks...</p>
-      ) : tasks.length === 0 ? (
-        <div style={styles.empty}>
-          <h3>No tasks yet</h3>
-          <p>Your assigned tasks will appear here.</p>
-        </div>
-      ) : (
-        <div style={styles.tableContainer}>
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                <th style={styles.th}>Task</th>
-                <th style={styles.th}>Due Date</th>
-                <th style={styles.th}>Status</th>
-                <th style={styles.th}>Update</th>
-              </tr>
-            </thead>
+      <div style={styles.wrapper}>
+        {loading ? (
+          <p style={styles.message}>Loading tasks...</p>
+        ) : tasks.length === 0 ? (
+          <p style={styles.message}>No tasks found.</p>
+        ) : (
+          tasks.map((task) => (
+            <div key={task.id} style={styles.task}>
+              <div style={styles.taskMain}>
+                <div style={{ flex: 1 }}>
+                  <h3 style={styles.taskTitle}>{task.title}</h3>
+                  <p style={styles.description}>{task.description}</p>
+                  <span style={styles.dueDate}>
+                    Due: {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "Not set"}
+                  </span>
+                </div>
 
-            <tbody>
-              {tasks.map((task) => (
-                <tr key={task.id}>
-                  <td style={styles.td}>
-                    <strong>{task.title}</strong>
-                    <p style={styles.description}>{task.description}</p>
-                  </td>
+                <select
+                  style={styles.status}
+                  value={task.status}
+                  onChange={(e) => handleStatusChange(task.id, e.target.value)}
+                >
+                  <option value="Pending">Pending</option>
+                  <option value="InProgress">In Progress</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </div>
 
-                  <td style={styles.td}>
-                    {task.dueDate
-                      ? new Date(task.dueDate).toLocaleDateString()
-                      : "No date"}
-                  </td>
+              <button
+                style={styles.commentButton}
+                onClick={() =>
+                  setExpandedTask(expandedTask === task.id ? null : task.id)
+                }
+              >
+                {expandedTask === task.id ? "Hide comments" : "View comments"}
+              </button>
 
-                  <td style={styles.td}>
-                    <span style={styles.status}>{task.status}</span>
-                  </td>
-
-                  <td style={styles.td}>
-                    <select
-                      value={task.status}
-                      disabled={task.status === "Completed"}
-                      onChange={(e) =>
-                        handleStatusChange(task.id, e.target.value)
-                      }
-                      style={styles.select}
-                    >
-                      <option value="Pending">Pending</option>
-                      <option value="Open">Open</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Completed">Completed</option>
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              {expandedTask === task.id && <TaskComments taskId={task.id} />}
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
-};
+}
 
 const styles: Record<string, React.CSSProperties> = {
   header: {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: "24px",
+    gap: 16,
+    marginBottom: 24,
   },
-  title: { fontSize: "22px", margin: 0, color: "#f8fafc" },
-  subtitle: { color: "#94a3b8", fontSize: "13px" },
-  refresh: {
-    padding: "10px 16px",
-    background: "#252f49",
-    color: "#c7d2fe",
-    border: "none",
-    borderRadius: "8px",
+  heading: { fontSize: 24, margin: 0, color: "#172033" },
+  subtitle: { color: "#778198", marginTop: 6 },
+  primaryButton: {
+    background: "#4f46e5",
+    color: "#fff",
+    border: 0,
+    borderRadius: 8,
+    padding: "11px 16px",
     cursor: "pointer",
+    fontWeight: 600,
   },
-  error: { color: "#f87171", fontSize: "13px" },
-  empty: {
-    background: "#111c30",
-    padding: "40px",
-    textAlign: "center",
-    borderRadius: "12px",
-    color: "#94a3b8",
+  backButton: {
+    background: "transparent",
+    border: 0,
+    color: "#4f46e5",
+    cursor: "pointer",
+    marginBottom: 20,
+    fontSize: 14,
   },
-  tableContainer: {
-    overflowX: "auto",
-    background: "#111c30",
-    border: "1px solid #26344c",
-    borderRadius: "12px",
+  wrapper: {
+    background: "#fff",
+    border: "1px solid #e5e7eb",
+    borderRadius: 12,
+    padding: 18,
   },
-  table: {
-    width: "100%",
-    borderCollapse: "collapse",
-    textAlign: "left",
-    color: "#e2e8f0",
+  task: {
+    padding: "18px 0",
+    borderBottom: "1px solid #eef0f4",
   },
-  th: {
-    padding: "16px",
-    color: "#94a3b8",
-    fontSize: "12px",
-    borderBottom: "1px solid #26344c",
+  taskMain: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 16,
   },
-  td: {
-    padding: "16px",
-    fontSize: "13px",
-    borderBottom: "1px solid #26344c",
-  },
-  description: {
-    color: "#94a3b8",
-    fontSize: "12px",
-    marginBottom: 0,
-  },
+  taskTitle: { margin: "0 0 6px", color: "#172033", fontSize: 16 },
+  description: { color: "#667085", margin: "0 0 8px", fontSize: 14 },
+  dueDate: { color: "#98a2b3", fontSize: 12 },
   status: {
-    background: "#252f49",
-    color: "#a5b4fc",
-    padding: "6px 10px",
-    borderRadius: "20px",
-    fontSize: "11px",
+    padding: 9,
+    border: "1px solid #d8dce5",
+    borderRadius: 8,
+    background: "#fff",
   },
-  select: {
-    background: "#0b1120",
-    color: "#e2e8f0",
-    border: "1px solid #334155",
-    padding: "8px",
-    borderRadius: "6px",
+  commentButton: {
+    marginTop: 12,
+    background: "transparent",
+    color: "#4f46e5",
+    border: 0,
+    padding: 0,
+    cursor: "pointer",
+    fontWeight: 600,
   },
+  error: { color: "#dc2626" },
+  message: { padding: 20, color: "#667085" },
 };
-
-export default Tasks;

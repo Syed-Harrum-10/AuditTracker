@@ -18,18 +18,18 @@ export interface CreateTaskData {
 }
 
 export const getTasks = (page = 1, pageSize = 10) => {
-  return api(`/tasks?page=${page}&pageSize=${pageSize}`) as Promise<Task[]>;
+  return api(`/api/tasks?page=${page}&pageSize=${pageSize}`) as Promise<Task[]>;
 };
 
 export const createTask = (data: CreateTaskData) => {
-  return api("/tasks", {
+  return api("/api/tasks", {
     method: "POST",
     body: JSON.stringify(data),
   });
 };
 
 export const updateTaskStatus = (taskId: number, status: string) => {
-  return api(`/tasks/${taskId}/status`, {
+  return api(`/api/tasks/${taskId}/status`, {
     method: "PATCH",
     body: JSON.stringify(status),
   });

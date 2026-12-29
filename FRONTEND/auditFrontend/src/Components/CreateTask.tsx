@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { createTask } from "../../Services/taskService";
-import { getUsers, type User } from "./userService";
+import { getUsers, type User } from "../../Services/userService";
 
 
 interface CreateTaskProps {
