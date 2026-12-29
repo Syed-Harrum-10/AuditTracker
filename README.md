@@ -1,122 +1,74 @@
 # Audit Tracker API
 
-A backend application built with ASP.NET Core for managing organizational audits, assigning tasks to team members, tracking progress, and maintaining an activity history through audit logs.
+An organization-scoped audit task API built with ASP.NET Core 10, Entity Framework Core, and SQLite. Administrators manage members and tasks; members see assigned tasks, update their status, and comment. Passwords are hashed and API access uses JWT bearer tokens.
 
-## Overview
+## Requirements
 
-Audit Tracker API provides an organization-based system where administrators can manage team members, assign audit tasks, and monitor task progress. Members can access their assigned tasks, update their status, and communicate through comments.
+- .NET 10 SDK for local development
+- Docker for container deployment
 
-The application uses JWT authentication and role-based authorization to manage access.
-
-## Features
-
-- User registration and login
-- JWT-based authentication
-- Role-based access control (Admin and Member)
-- Organization and member management
-- Audit task creation and assignment
-- Task status tracking
-- Task comments
-- Automatic audit logging
-- Task filtering and pagination
-
-*Features are being implemented progressively.*
-
-## Tech Stack
-
-- **Backend:** C#, ASP.NET Core Web API
-- **ORM:** Entity Framework Core
-- **Database:** SQLite
-- **Authentication:** JWT
-- **Password Security:** ASP.NET Core PasswordHasher
-- **API Documentation:** Swagger
-
-## Database Entities
-
-| Entity | Responsibility |
-|---|---|
-| Organization | Stores organization information |
-| User | Stores users, credentials, and roles |
-| AuditTask | Stores audit tasks and assignments |
-| Comment | Stores task-related comments |
-| AuditLog | Records activity and changes |
-
-## Authentication
-
-The application uses JWT tokens for authentication.
-
-Two roles are supported:
-
-- **Admin:** Manages organization members and audit tasks.
-- **Member:** Accesses assigned tasks, updates progress, and adds comments.
-
-Passwords are stored as hashes rather than plain text.
-
-## Project Structure
-
-```text
-AuditTracker/
-├── Controllers/
-├── DTOs/
-├── Entities/
-├── Interfaces/
-├── Middleware/
-├── Migrations/
-├── Models/
-├── Services/
-├── Properties/
-├── Program.cs
-├── DbContext.cs
-├── appsettings.json
-└── AuditTracker.csproj
-```
-
-## Getting Started
-
-### Prerequisites
-
-- .NET SDK
-- Git
-
-### Installation
-
-Clone the repository:
+## Run locally
 
 ```bash
-git clone github.com/Syed-Harrum-10/AuditTracker
-cd AuditTracker
-```
-
-Restore dependencies:
-
-```bash
+cd BACKEND
+export Jwt__Key="$(openssl rand -base64 48)"
 dotnet restore
-```
-
-Apply database migrations:
-
-```bash
-dotnet ef database update
-```
-
-Run the application:
-
-```bash
 dotnet run
 ```
 
-## Configuration
+The signing key must be at least 32 bytes. Keep it in an environment variable or secret store; do not commit it. The application applies EF Core migrations on startup and creates `connect.db` in the backend working directory. Swagger UI is enabled in the Development environment.
 
-Configure the database connection and JWT settings in your application configuration.
+## Run with Docker
 
-Do not commit production secrets or JWT signing keys to source control.
+Build the image from the repository root:
 
-## Development Status
+```bash
+docker build -t audittracker:local ./BACKEND
+```
 
-This project is currently under development. Additional services, API endpoints, testing, and deployment configuration are being implemented.
+Run with a named volume so SQLite data survives container replacement:
 
-## Author
+```bash
+export JWT_KEY="$(openssl rand -base64 48)"
 
-Harrum
+docker run --rm \
+  -p 8080:8080 \
+  -e Jwt__Key="$JWT_KEY" \
+  -v audittracker-data:/data \
+  audittracker:local
+```
 
-Full Stack Engineer | C# · ASP.NET Core · React · Node.js
+The API listens on `http://localhost:8080`. Database migrations run when the container starts. Keep the same signing key between deployments if existing tokens need to remain valid.
+
+## Authentication
+
+Send the login token on protected routes:
+
+```http
+Authorization: Bearer <token>
+```
+
+Registration creates an organization and its first Admin. Admin-only operations are member creation, task creation, and audit-log access. Members can view and update only tasks assigned to them; all task and comment access is organization-scoped.
+
+## API endpoints
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | Create an organization and its Admin |
+| `POST` | `/api/auth/login` | Public | Authenticate and receive a JWT |
+| `GET` | `/api/users` | Admin | List organization members |
+| `POST` | `/api/users` | Admin | Create an organization member |
+| `GET` | `/api/tasks` | Admin, Member | List tasks; members see assigned tasks |
+| `POST` | `/api/tasks` | Admin | Create and assign a task |
+| `PATCH` | `/api/tasks/{taskId}/status` | Admin, assigned Member | Update task status |
+| `GET` | `/api/tasks/{taskId}/comments` | Admin, assigned Member | List task comments |
+| `POST` | `/api/tasks/{taskId}/comments` | Admin, assigned Member | Add a comment |
+| `GET` | `/api/auditlogs` | Admin | List organization audit events |
+
+Task listing accepts `status`, `page` (default `1`), and `pageSize` (default `10`, maximum `100`). Task creation requires `title`, `description`, `dueDate` (ISO 8601), and `assignedUserId`. Status updates accept one of `Pending`, `Open`, `In Progress`, or `Completed` as a JSON string, for example `"Completed"`. Comment creation accepts `{ "content": "..." }`.
+
+Invalid request bodies return `400`; missing resources return `404`; invalid login returns `401`; forbidden access returns `403`; duplicate-email conflicts return `409`. Unexpected failures return a generic `500` Problem Details response and are logged server-side.
+
+## Project layout
+
+The ASP.NET Core application, migrations, Dockerfile, and backend configuration are in [`BACKEND/`](BACKEND/). The root README is the canonical setup and API reference.
