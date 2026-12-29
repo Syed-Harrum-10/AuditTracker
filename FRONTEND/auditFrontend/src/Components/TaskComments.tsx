@@ -26,10 +26,6 @@ export default function TaskComments({ taskId }: Props) {
     loadComments();
   }, [taskId]);
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault?.();
-  };
-
   return (
     <div style={styles.container}>
       {error && <p style={styles.error}>{error}</p>}
