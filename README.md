@@ -1,6 +1,6 @@
 # AuditTracker API
 
-<<<<<<< HEAD
+
 An organization-scoped audit task API built with ASP.NET Core 10, Entity Framework Core, and SQLite. Administrators manage members and tasks; members see assigned tasks, update their status, and comment. Passwords are hashed and API access uses JWT bearer tokens.
 
 ## Requirements
