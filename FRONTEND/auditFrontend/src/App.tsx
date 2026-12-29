@@ -1,6 +1,29 @@
 
 import { useState } from "react";
 import { login, register } from "../Services/authService";
+import Dashboard from "./Components/Dashboard";
+
+type Role = "Admin" | "Member";
+
+function getRole(): Role {
+  const token = localStorage.getItem("token");
+
+  if (!token) return "Member";
+
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))
+    );
+
+    const role =
+      payload.role ||
+      payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"];
+
+    return role === "Admin" ? "Admin" : "Member";
+  } catch {
+    return "Member";
+  }
+}
 
 function App() {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -14,6 +37,8 @@ function App() {
     !!localStorage.getItem("token")
   );
 
+  const [role, setRole] = useState<Role>(getRole);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -22,6 +47,7 @@ function App() {
     try {
       if (mode === "login") {
         await login({ email, password });
+        setRole(getRole());
         setAuthenticated(true);
       } else {
         await register({
@@ -43,43 +69,16 @@ function App() {
     }
   };
 
-  const inputStyle: React.CSSProperties = {
-    width: "100%",
-    padding: "13px",
-    marginTop: "8px",
-    background: "#0b1120",
-    border: "1px solid #334155",
-    borderRadius: "8px",
-    color: "white",
-    boxSizing: "border-box",
-    fontSize: "14px",
-  };
-
-  const labelStyle: React.CSSProperties = {
-    display: "block",
-    marginTop: "18px",
-    fontSize: "13px",
-    fontWeight: 600,
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    setAuthenticated(false);
+    setRole("Member");
+    setEmail("");
+    setPassword("");
   };
 
   if (authenticated) {
-    return (
-      <main style={styles.page}>
-        <div style={styles.card}>
-          <h1>AuditTracker</h1>
-          <p style={{ color: "#94a3b8" }}>Welcome to your workspace.</p>
-          <button
-            style={styles.button}
-            onClick={() => {
-              localStorage.removeItem("token");
-              setAuthenticated(false);
-            }}
-          >
-            Sign out
-          </button>
-        </div>
-      </main>
-    );
+    return <Dashboard role={role} onLogout={handleLogout} />;
   }
 
   return (
@@ -100,18 +99,18 @@ function App() {
         <form onSubmit={handleSubmit}>
           {mode === "register" && (
             <>
-              <label style={labelStyle}>Organization name</label>
+              <label style={styles.label}>Organization name</label>
               <input
-                style={inputStyle}
+                style={styles.input}
                 value={organizationName}
                 onChange={(e) => setOrganizationName(e.target.value)}
                 required
-                placeholder="Acme Inc."
+                placeholder="Organization name"
               />
 
-              <label style={labelStyle}>Username</label>
+              <label style={styles.label}>Username</label>
               <input
-                style={inputStyle}
+                style={styles.input}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
@@ -120,9 +119,9 @@ function App() {
             </>
           )}
 
-          <label style={labelStyle}>Email address</label>
+          <label style={styles.label}>Email address</label>
           <input
-            style={inputStyle}
+            style={styles.input}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -130,9 +129,9 @@ function App() {
             placeholder="you@example.com"
           />
 
-          <label style={labelStyle}>Password</label>
+          <label style={styles.label}>Password</label>
           <input
-            style={inputStyle}
+            style={styles.input}
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -140,9 +139,7 @@ function App() {
             placeholder="Enter your password"
           />
 
-          {error && (
-            <p style={{ color: "#f87171", fontSize: "13px" }}>{error}</p>
-          )}
+          {error && <p style={styles.error}>{error}</p>}
 
           <button style={styles.button} type="submit" disabled={loading}>
             {loading
@@ -153,7 +150,7 @@ function App() {
           </button>
         </form>
 
-        <p style={{ textAlign: "center", color: "#94a3b8", fontSize: "14px" }}>
+        <p style={styles.footer}>
           {mode === "login"
             ? "Don't have an account?"
             : "Already have an account?"}{" "}
@@ -203,6 +200,23 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 700,
     marginBottom: "24px",
   },
+  label: {
+    display: "block",
+    marginTop: "18px",
+    fontSize: "13px",
+    fontWeight: 600,
+  },
+  input: {
+    width: "100%",
+    padding: "13px",
+    marginTop: "8px",
+    background: "#0b1120",
+    border: "1px solid #334155",
+    borderRadius: "8px",
+    color: "white",
+    boxSizing: "border-box",
+    fontSize: "14px",
+  },
   button: {
     width: "100%",
     padding: "14px",
@@ -213,6 +227,16 @@ const styles: Record<string, React.CSSProperties> = {
     color: "white",
     fontWeight: 600,
     cursor: "pointer",
+  },
+  error: {
+    color: "#f87171",
+    fontSize: "13px",
+  },
+  footer: {
+    textAlign: "center",
+    color: "#94a3b8",
+    fontSize: "14px",
+    marginTop: "24px",
   },
   switchButton: {
     background: "none",
